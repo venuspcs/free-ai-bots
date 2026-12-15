@@ -7,7 +7,7 @@ Free AI Bots are small, private, offline-first helpers that run on your own comp
 | Bot | Version | Windows x64 | Windows ARM64 | Linux x86_64 | Linux ARM64 |
 |---|---|---|---|---|---|
 | News Aggregator | 1.0.1 | Ready | Ready | Flatpak 1.0.0 (1.0.1 coming) | Coming |
-| Savings Finder | 1.0.0 | Ready | Ready | Coming | Coming |
+| Savings Finder | 1.0.0 | Ready | Ready | Ready (Flatpak) | Coming |
 
 Both bots open to an About page with a Donate section, and keep a Donate button in the bottom right corner.
 
