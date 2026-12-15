@@ -1,0 +1,347 @@
+"""News Aggregator window (PyQt6). AIME design: opens to About with the Donate section; Donate button always in the bottom right."""
+import os, sys, time
+from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtGui import QDesktopServices, QIcon, QPixmap, QAction, QGuiApplication
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMainWindow,
+                             QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSystemTrayIcon, QMenu, QTabWidget,
+                             QVBoxLayout, QWidget)
+from . import APP_ID, APP_NAME, VERSION, DONATE_URL, SOURCE_URL, BUG_URL, SITE_URL, settings as S, models, autostart, polite, feeds
+from .paths import asset, data_dir
+
+COLORS = {
+    'normal': dict(bg='#06090b', panel='#0b1115', panel2='#0f171c', line='#134039', text='#d3efe9', dim='#7ea39b', accent='#00ffcc', accent_dk='#00a98a', warn='#ffb000', sel_fg='#00130f'),
+    'high': dict(bg='#000000', panel='#000000', panel2='#0a0a0a', line='#ffffff', text='#ffffff', dim='#e0e0e0', accent='#00ffff', accent_dk='#00cccc', warn='#ffd400', sel_fg='#000000'),
+}
+
+
+def qss(c):
+    return f'''QWidget {{ background: {c['bg']}; color: {c['text']}; font-size: 11pt; }}
+QTabWidget::pane {{ border: 1px solid {c['line']}; }} QTabBar::tab {{ background: {c['panel']}; padding: 7px 14px; border: 1px solid {c['line']}; }}
+QTabBar::tab:selected {{ background: {c['panel2']}; color: {c['accent']}; border-bottom: 2px solid {c['accent']}; }}
+QPushButton {{ background: {c['panel2']}; border: 1px solid {c['accent_dk']}; border-radius: 6px; padding: 6px 12px; }}
+QPushButton:hover {{ border-color: {c['accent']}; color: {c['accent']}; }}
+QLineEdit, QPlainTextEdit, QSpinBox, QComboBox, QListWidget {{ background: {c['panel']}; border: 1px solid {c['line']}; border-radius: 5px; padding: 4px; }}
+QListWidget::item:selected {{ background: {c['accent']}; color: {c['sel_fg']}; }} QProgressBar {{ border: 1px solid {c['line']}; border-radius: 5px; text-align: center; }}
+QProgressBar::chunk {{ background: {c['accent_dk']}; }} QStatusBar {{ background: {c['panel']}; border-top: 1px solid {c['line']}; }}'''
+
+
+def open_url(u):
+    QDesktopServices.openUrl(QUrl(u))
+
+
+def gb(n):
+    return f'{n / 2**30:.1f} GB'
+
+
+class Window(QMainWindow):
+    def __init__(self, engine, minimized=False):
+        super().__init__()
+        self.e = engine; self.s = engine.settings; self.quitting = False
+        self.setWindowTitle(APP_NAME)
+        scr = QGuiApplication.primaryScreen().availableGeometry()   # fit small/scaled screens so the bottom-right Donate button is never off-screen
+        self.resize(min(980, scr.width() - 40), min(720, scr.height() - 40))
+        self.move(scr.center() - self.rect().center())
+        icon = asset('icon.png')
+        if icon: self.setWindowIcon(QIcon(icon))
+        self.tabs = QTabWidget(); self.setCentralWidget(self.tabs)
+        self.build_about(); self.build_news(); self.build_topics(); self.build_sources(); self.build_schedule(); self.build_settings()
+        self.tabs.setCurrentIndex(0)   # opens to About (donations), like AIME
+        don = QPushButton('\u2764 Donate'); don.setStyleSheet('QPushButton { font-weight: bold; background: #ffb000; color: #111; border-radius: 6px; padding: 2px 10px; }')
+        don.clicked.connect(lambda: self.tabs.setCurrentIndex(0)); self.statusBar().addPermanentWidget(don)   # always visible, bottom right
+        self.sb = QLabel(''); self.statusBar().addWidget(self.sb)
+        self.tray = None
+        if QSystemTrayIcon.isSystemTrayAvailable():
+            self.tray = QSystemTrayIcon(self.windowIcon(), self); m = QMenu()
+            for text, fn in (('Open window', self.show_normal), ('Open my news page', self.open_page), ('Refresh now', lambda: self.e.request_refresh(force=True)), ('Quit', self.quit)):
+                a = QAction(text, m); a.triggered.connect(fn); m.addAction(a)
+            self.tray.setContextMenu(m); self.tray.activated.connect(lambda r: self.show_normal() if r == QSystemTrayIcon.ActivationReason.Trigger else None)
+            self.tray.setToolTip(APP_NAME); self.tray.show()
+        self.timer = QTimer(self); self.timer.timeout.connect(self.tick); self.timer.start(1000)
+        if not minimized or not self.tray:
+            self.show()
+        QTimer.singleShot(0, lambda: self.tabs.setCurrentIndex(0))     # always land on About, even if focus moved a tab
+        QTimer.singleShot(800, self.first_launch)
+
+    # ---------- About ----------
+    def build_about(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        icon = asset('icon.png')
+        if icon:
+            logo = QLabel(); logo.setPixmap(QPixmap(icon).scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
+        t = QLabel(f'<div style="font-size:20pt"><b>{APP_NAME}</b></div>'); t.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(t)
+        ver = QLabel(f'Version {VERSION}'); ver.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(ver)
+        don = QLabel('<div style="font-size:18pt"><b>\u2764 Keep News Aggregator free: please donate \u2764</b></div>'
+                     '<p>News Aggregator is free and open source, built by one disabled Navy veteran with no company behind it. '
+                     'Every model test, bug fix and new feature costs real money in AI tools and test hardware. '
+                     'If it saves you time, please chip in. Even $3 keeps the next version coming.</p>')
+        don.setWordWrap(True); don.setTextFormat(Qt.TextFormat.RichText); don.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        don.setStyleSheet('QLabel { border: 3px solid #ffb000; border-radius: 10px; padding: 12px; }'); v.addWidget(don)
+        give = QPushButton('\u2764  Donate on GitHub Sponsors'); give.setMinimumHeight(48)
+        give.setStyleSheet('QPushButton { font-size: 14pt; font-weight: bold; background: #ffb000; color: #111; border-radius: 8px; padding: 8px; }')
+        give.clicked.connect(lambda: open_url(DONATE_URL)); v.addWidget(give)
+        self._flash = 0
+        def flash():   # flashes for the first 20 seconds of every launch, like AIME
+            self._flash += 1
+            col = '#ff3b3b' if self._flash % 2 else '#ffb000'
+            don.setStyleSheet('QLabel { border: 4px solid %s; border-radius: 10px; padding: 12px; }' % col)
+            if self._flash >= 28:
+                self._ft.stop(); don.setStyleSheet('QLabel { border: 4px solid #ffb000; border-radius: 10px; padding: 12px; }')
+        self._ft = QTimer(w); self._ft.timeout.connect(flash); self._ft.start(700)
+        intro = QLabel('Your news on your topics, gathered from free public feeds, sorted and summarized by a small AI that runs on this computer. '
+                       'No accounts, no subscriptions, no tracking. Bookmark your news page and it keeps itself up to date.')
+        intro.setWordWrap(True); intro.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(intro)
+        lic = QLabel('License: GPL-3.0-or-later'); lic.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(lic)
+        for text, u in (('Veteran Prepper website', SITE_URL), ('Source code', SOURCE_URL), ('Report a bug', BUG_URL)):
+            b = QPushButton(text); b.clicked.connect(lambda _=False, u=u: open_url(u)); v.addWidget(b)
+        self.about_hw = QLabel('Checking this computer...'); self.about_hw.setWordWrap(True); self.about_hw.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(self.about_hw)
+        v.addStretch(1)
+        sc = QScrollArea(); sc.setWidgetResizable(True); sc.setWidget(w); self.tabs.addTab(sc, 'About')
+
+    # ---------- News ----------
+    def build_news(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        self.n_status = QLabel(); self.n_status.setWordWrap(True); v.addWidget(self.n_status)
+        self.n_link = QLabel(); self.n_link.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse); v.addWidget(self.n_link)
+        row = QHBoxLayout()
+        for text, fn in (('Open my news page', self.open_page), ('Copy bookmark link', lambda: QGuiApplication.clipboard().setText(self.e.url())),
+                         ('Refresh now', lambda: self.e.request_refresh(force=True))):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        self.pause_b = QPushButton('Pause schedule'); self.pause_b.setCheckable(True); row.addWidget(self.pause_b)
+        self.pause_b.toggled.connect(self.toggle_pause); v.addLayout(row)
+        self.n_err = QLabel(); self.n_err.setWordWrap(True); v.addWidget(self.n_err); v.addStretch(1)
+        self.tabs.addTab(w, 'News')
+
+    def toggle_pause(self, on):
+        if on:
+            self.e.stop_ev.set(); self.pause_b.setText('Resume schedule')
+        else:
+            self.e.stop_ev.clear(); self.e.start(serve=False); self.pause_b.setText('Pause schedule')
+
+    def open_page(self):
+        open_url(self.e.url())
+
+    # ---------- Topics ----------
+    def build_topics(self):
+        w = QWidget(); h = QHBoxLayout(w)
+        self.t_list = QListWidget(); h.addWidget(self.t_list, 1)
+        right = QVBoxLayout(); f = QFormLayout()
+        self.t_name = QLineEdit(); self.t_query = QLineEdit(); self.t_ex = QLineEdit(); self.t_on = QCheckBox('Show this topic')
+        self.t_query.setPlaceholderText('words to search for, e.g. "ham radio" OR "amateur radio"')
+        self.t_ex.setPlaceholderText('words to hide, separated by commas')
+        f.addRow('Name', self.t_name); f.addRow('Search words', self.t_query); f.addRow('Hide stories with', self.t_ex); f.addRow('', self.t_on)
+        right.addLayout(f); row = QHBoxLayout()
+        for text, fn in (('Save topic', self.save_topic), ('Add topic', self.add_topic), ('Remove topic', self.del_topic),
+                         ('Move up', lambda: self.move_topic(-1)), ('Move down', lambda: self.move_topic(1))):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        right.addLayout(row); right.addWidget(QLabel('Changes refresh your news page right away.')); right.addStretch(1); h.addLayout(right, 2)
+        self.t_list.currentRowChanged.connect(self.show_topic); self.fill_topics(); self.tabs.addTab(w, 'Topics')
+
+    def fill_topics(self, sel=0):
+        self.t_list.clear()
+        for t in self.s['topics']:
+            self.t_list.addItem(('' if t.get('enabled', True) else '(off) ') + t['name'])
+        if self.s['topics']:
+            self.t_list.setCurrentRow(min(sel, len(self.s['topics']) - 1))
+        if hasattr(self, 'src_topic'):
+            self.src_topic.blockSignals(True); self.src_topic.clear(); self.src_topic.addItems([t['name'] for t in self.s['topics']]); self.src_topic.blockSignals(False); self.show_sources()
+
+    def show_topic(self, i):
+        if 0 <= i < len(self.s['topics']):
+            t = self.s['topics'][i]; self.t_name.setText(t['name']); self.t_query.setText(t.get('query', '')); self.t_ex.setText(t.get('exclude', '')); self.t_on.setChecked(t.get('enabled', True))
+
+    def changed(self, sel=None):
+        S.save(self.s); self.e.reload_settings(); self.s = self.e.settings
+        if sel is not None: self.fill_topics(sel)
+        self.e.request_refresh(force=True)
+
+    def save_topic(self):
+        i = self.t_list.currentRow()
+        if i < 0 or not self.t_name.text().strip(): return
+        t = self.s['topics'][i]; t.update(name=self.t_name.text().strip(), query=self.t_query.text().strip(), exclude=self.t_ex.text().strip(), enabled=self.t_on.isChecked())
+        self.changed(i)
+
+    def add_topic(self):
+        self.s['topics'].append({'name': 'New topic', 'query': '', 'exclude': '', 'feeds': [], 'enabled': True}); S.save(self.s); self.fill_topics(len(self.s['topics']) - 1)
+
+    def del_topic(self):
+        i = self.t_list.currentRow()
+        if i >= 0 and QMessageBox.question(self, APP_NAME, f'Remove the topic "{self.s["topics"][i]["name"]}"?') == QMessageBox.StandardButton.Yes:
+            self.s['topics'].pop(i); self.changed(max(0, i - 1))
+
+    def move_topic(self, d):
+        i = self.t_list.currentRow(); j = i + d
+        if 0 <= i < len(self.s['topics']) and 0 <= j < len(self.s['topics']):
+            ts = self.s['topics']; ts[i], ts[j] = ts[j], ts[i]; S.save(self.s); self.e.reload_settings(); self.s = self.e.settings; self.fill_topics(j)
+
+    # ---------- Sources ----------
+    def build_sources(self):
+        w = QWidget(); v = QVBoxLayout(w)
+        self.gn = QCheckBox('Search Google News (free RSS) for each topic\'s search words'); self.gn.setChecked(self.s.get('use_google_news', True)); v.addWidget(self.gn)
+        row = QHBoxLayout(); row.addWidget(QLabel('Topic')); self.src_topic = QComboBox(); row.addWidget(self.src_topic, 1); v.addLayout(row)
+        v.addWidget(QLabel('Extra RSS or Atom feeds for this topic, one web address per line:'))
+        self.src_feeds = QPlainTextEdit(); v.addWidget(self.src_feeds, 1)
+        row = QHBoxLayout()
+        b = QPushButton('Save sources'); b.clicked.connect(self.save_sources); row.addWidget(b)
+        b = QPushButton('Check these feeds'); b.clicked.connect(self.check_feeds); row.addWidget(b); v.addLayout(row)
+        self.src_out = QLabel(); self.src_out.setWordWrap(True); v.addWidget(self.src_out)
+        v.addWidget(QLabel('The bot reads feeds politely: it names itself, follows robots.txt, waits between requests to the same site, and never signs in.'))
+        self.src_topic.currentIndexChanged.connect(self.show_sources)
+        self.src_topic.addItems([t['name'] for t in self.s['topics']]); self.show_sources(); self.tabs.addTab(w, 'Sources')
+
+    def show_sources(self, *_):
+        i = self.src_topic.currentIndex()
+        if 0 <= i < len(self.s['topics']):
+            self.src_feeds.setPlainText('\n'.join(self.s['topics'][i].get('feeds', [])))
+
+    def save_sources(self):
+        i = self.src_topic.currentIndex()
+        if i >= 0:
+            self.s['topics'][i]['feeds'] = [l.strip() for l in self.src_feeds.toPlainText().splitlines() if l.strip()]
+        self.s['use_google_news'] = self.gn.isChecked(); self.changed(); self.src_out.setText('Saved. Your news page is refreshing.')
+
+    def check_feeds(self):
+        out = []
+        for u in [l.strip() for l in self.src_feeds.toPlainText().splitlines() if l.strip()][:10]:
+            try:
+                out.append(f'OK, {len(feeds.parse(polite.fetch(u), u))} stories: {u}')
+            except Exception as ex:
+                out.append(f'Problem: {u}: {ex}')
+        self.src_out.setText('\n'.join(out) or 'No feeds to check.')
+
+    # ---------- Schedule ----------
+    def build_schedule(self):
+        w = QWidget(); f = QFormLayout(w)
+        self.sch = QComboBox(); self.sch_vals = [15, 30, 60, 180, 360]
+        self.sch.addItems(['Every 15 minutes', 'Every 30 minutes', 'Every hour', 'Every 3 hours', 'Every 6 hours'])
+        self.sch.setCurrentIndex(self.sch_vals.index(self.s['schedule_minutes']) if self.s['schedule_minutes'] in self.sch_vals else 2)
+        self.q1 = QLineEdit(self.s.get('quiet_start', '')); self.q2 = QLineEdit(self.s.get('quiet_end', ''))
+        self.q1.setPlaceholderText('e.g. 22:00'); self.q2.setPlaceholderText('e.g. 06:00')
+        self.ror = QCheckBox('Also refresh when I reload my news page (at most every 5 minutes)'); self.ror.setChecked(self.s.get('refresh_on_reload', True))
+        self.per = QSpinBox(); self.per.setRange(3, 30); self.per.setValue(self.s.get('per_topic', 10))
+        self.slen = QComboBox(); self.slen.addItems(['short', 'medium']); self.slen.setCurrentText(self.s.get('summary_length', 'short'))
+        self.keep = QSpinBox(); self.keep.setRange(1, 60); self.keep.setValue(self.s.get('keep_days', 7))
+        f.addRow('Check for news', self.sch); f.addRow('Quiet hours start', self.q1); f.addRow('Quiet hours end', self.q2); f.addRow('', self.ror)
+        f.addRow('Stories per topic', self.per); f.addRow('Summary length', self.slen); f.addRow('Keep stories for (days)', self.keep)
+        b = QPushButton('Save schedule'); b.clicked.connect(self.save_schedule); f.addRow('', b)
+        f.addRow('', QLabel('The schedule runs while News Aggregator is open (it can sit in the tray).'))
+        self.tabs.addTab(w, 'Schedule')
+
+    def save_schedule(self):
+        import re
+        for q in (self.q1, self.q2):
+            if q.text().strip() and not re.match(r'^([01]?\d|2[0-3]):[0-5]\d$', q.text().strip()):
+                QMessageBox.warning(self, APP_NAME, 'Quiet hours use 24-hour time, like 22:00.'); return
+        self.s.update(schedule_minutes=self.sch_vals[self.sch.currentIndex()], quiet_start=self.q1.text().strip(), quiet_end=self.q2.text().strip(),
+                      refresh_on_reload=self.ror.isChecked(), per_topic=self.per.value(), summary_length=self.slen.currentText(), keep_days=self.keep.value())
+        S.save(self.s); self.e.reload_settings(); self.s = self.e.settings; self.statusBar().showMessage('Schedule saved.', 4000)
+
+    # ---------- Settings ----------
+    def build_settings(self):
+        w = QWidget(); f = QFormLayout(w)
+        self.tier = QComboBox(); self.tier_keys = ['auto'] + models.ORDER
+        self.tier.addItems(['Automatic (picked for this computer)'] + [f"{models.TIERS[k]['label']}: {models.TIERS[k]['model']}, {gb(models.TIERS[k]['size'])}" for k in models.ORDER])
+        self.tier.setCurrentIndex(self.tier_keys.index(self.s.get('model_tier', 'auto')))
+        self.m_state = QLabel(); self.m_state.setWordWrap(True); self.prog = QProgressBar(); self.prog.setVisible(False)
+        row = QHBoxLayout()
+        for text, fn in (('Download model', self.download), ('Cancel download', self.cancel_download), ('Delete model', self.delete_model)):
+            b = QPushButton(text); b.clicked.connect(fn); row.addWidget(b)
+        self.useai = QCheckBox('Use AI summaries'); self.useai.setChecked(self.s.get('use_ai', True))
+        self.port = QSpinBox(); self.port.setRange(1024, 65000); self.port.setValue(self.s.get('port', 8781))
+        self.login = QCheckBox('Start News Aggregator when I log in (in the tray)'); self.login.setChecked(self.s.get('start_at_login', False))
+        self.tray_cb = QCheckBox('Closing the window keeps it running in the tray'); self.tray_cb.setChecked(self.s.get('close_to_tray', True))
+        self.theme = QComboBox(); self.theme.addItems(['normal', 'high']); self.theme.setCurrentText(self.s.get('theme', 'normal'))
+        f.addRow('AI model', self.tier); f.addRow('', self.m_state); f.addRow('', self.prog); f.addRow('', row); f.addRow('', self.useai)
+        f.addRow('News page port', self.port); f.addRow('', self.login); f.addRow('', self.tray_cb); f.addRow('Theme (high = high contrast)', self.theme)
+        b = QPushButton('Save settings'); b.clicked.connect(self.save_settings); f.addRow('', b)
+        f.addRow('', QLabel(f'Your data folder: {data_dir()}'))
+        self.tabs.addTab(w, 'Settings')
+
+    def save_settings(self):
+        old_port = self.s.get('port')
+        self.s.update(model_tier=self.tier_keys[self.tier.currentIndex()], use_ai=self.useai.isChecked(), port=self.port.value(),
+                      start_at_login=self.login.isChecked(), close_to_tray=self.tray_cb.isChecked(), theme=self.theme.currentText())
+        try:
+            autostart.set_enabled(self.s['start_at_login'])
+        except Exception as ex:
+            QMessageBox.warning(self, APP_NAME, f'Could not change start at login: {ex}')
+        S.save(self.s); self.e.reload_settings(); self.s = self.e.settings
+        QApplication.instance().setStyleSheet(qss(COLORS[self.s['theme']]))
+        msg = 'Settings saved.' + (' The new port is used after you restart the app.' if old_port != self.s['port'] else '')
+        self.statusBar().showMessage(msg, 6000)
+
+    def download(self):
+        self.save_settings(); self.e.start_download(self.e.tier())
+
+    def cancel_download(self):
+        if self.e.download: self.e.download.cancel()
+
+    def delete_model(self):
+        t = self.e.tier()
+        if QMessageBox.question(self, APP_NAME, f"Delete the {models.TIERS[t]['model']} model? You can download it again later.") == QMessageBox.StandardButton.Yes:
+            self.e.llm.stop(); models.delete(t)
+
+    # ---------- first launch ----------
+    def first_launch(self):
+        hw = self.e.hw(); g = hw.get('gpus') or []
+        gtxt = ', '.join(f"{x['name']} ({x['vram_gb']} GB)" for x in g) or 'none found (CPU only)'
+        t = self.e.tier(); m = models.TIERS[t]
+        self.about_hw.setText(f"This computer: {hw['cpu']['name']} ({hw['cpu']['arch']}, {hw['cpu']['threads']} threads), {hw['ram_gb']} GB RAM, GPU: {gtxt}. "
+                              f"AI model: {m['model']} ({m['label']} tier).")
+        if self.e.model_ready() or self.s.get('model_prompted'):
+            return
+        if not self.s.get('use_ai', True):
+            return
+        # First launch: download the model that fits this computer automatically (no prompt).
+        self.s['model_prompted'] = True; S.save(self.s)
+        self.e.start_download(t)
+        self.about_hw.setText(self.about_hw.text() + f" Downloading the AI model now ({gb(m['size'])}); your news works while it downloads.")
+
+    # ---------- refresh ----------
+    def tick(self):
+        st = self.e.status()
+        nr = time.strftime('%I:%M %p', time.localtime(st['next_run'])).lstrip('0') if st['last_run'] else 'soon'
+        lr = time.strftime('%I:%M %p', time.localtime(st['last_run'])).lstrip('0') if st['last_run'] else 'not yet'
+        self.n_status.setText(f"<b>{st['message']}</b><br>Last update: {lr} &middot; Next: {nr} &middot; {st['stories']} stories saved<br>"
+                              f"AI: {models.TIERS[st['tier']]['model']} " + ('(ready)' if st['model_ready'] else '(not downloaded)'))
+        self.n_link.setText(f'Your news page (bookmark it): {self.e.url()}')
+        bad = st['errors']
+        self.n_err.setText(('Feed problems:\n' + '\n'.join(f"{x['topic']}: {x['error']}" for x in bad[:8])) if bad else '')
+        d = st['download']
+        if d and d['state'] == 'running':
+            self.prog.setVisible(True); self.prog.setMaximum(100); self.prog.setValue(int(100 * d['done'] / max(1, d['total'])))
+            self.m_state.setText(f"Downloading {models.TIERS[d['tier']]['model']}: {gb(d['done'])} of {gb(d['total'])}"); self.sb.setText('Downloading AI model...')
+        else:
+            self.prog.setVisible(False)
+            if d and d['state'] == 'error':
+                self.m_state.setText('Download failed: ' + d['error'])
+                if self.s.get('model_prompted'): self.s['model_prompted'] = False; S.save(self.s)
+            elif d and d['state'] == 'done' and not getattr(self, '_dl_done', False):
+                self._dl_done = True; self.e.request_refresh(force=True)
+            if not (d and d['state'] == 'error'):
+                self.m_state.setText(f"{models.TIERS[st['tier']]['model']}: " + ('installed' if st['model_ready'] else 'not downloaded yet'))
+            self.sb.setText(st['message'])
+
+    def show_normal(self):
+        self.show(); self.raise_(); self.activateWindow()
+
+    def closeEvent(self, ev):
+        if self.tray and self.s.get('close_to_tray', True) and not self.quitting:
+            ev.ignore(); self.hide()
+            if not getattr(self, '_told', False):
+                self._told = True; self.tray.showMessage(APP_NAME, 'Still running in the tray, so your news keeps updating.')
+            return
+        self.quit()
+
+    def quit(self):
+        self.quitting = True; self.e.shutdown(); QApplication.instance().quit()
+
+
+def run(engine, minimized=False):
+    app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName(APP_NAME); app.setDesktopFileName(APP_ID); app.setQuitOnLastWindowClosed(False)
+    app.setStyleSheet(qss(COLORS[engine.settings.get('theme', 'normal')]))
+    w = Window(engine, minimized)
+    if not w.tray:
+        app.setQuitOnLastWindowClosed(True)
+    return app.exec()
