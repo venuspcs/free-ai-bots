@@ -1,5 +1,7 @@
 # Free AI Bots by Veteran Prepper
 
+> **[💖 Help me keep this free - Sponsor Now →](https://github.com/sponsors/venuspcs)**
+
 Free, private, offline-first AI bots by [@VeteranPrepper](https://x.com/VeteranPrepper) (Richard Colbert, disabled Navy veteran).
 
 No paid APIs, no API keys, no subscriptions, no accounts, and no tracking. Each bot runs on your own computer. On first launch it downloads a small local AI model, sized to your machine, and from then on the AI works right on your computer. Everything is free and open source.
