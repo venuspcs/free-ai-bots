@@ -37,8 +37,8 @@ Pick the topics you care about, like prepping and homesteading, veterans and VA,
 
 | Platform | File |
 |---|---|
-| Windows x64 | [NewsAggregator-Setup-1.0.1-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-Setup-1.0.1-x64.exe) |
-| Windows ARM64 | [NewsAggregator-Setup-1.0.1-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-Setup-1.0.1-arm64.exe) |
+| Windows x64 | [NewsAggregator-Setup-1.0.1-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.0.1/NewsAggregator-Setup-1.0.1-x64.exe) (version 1.0.1; the 1.1.0 Windows installer is not built yet) |
+| Windows ARM64 | [NewsAggregator-Setup-1.0.1-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.0.1/NewsAggregator-Setup-1.0.1-arm64.exe) (version 1.0.1; the 1.1.0 Windows installer is not built yet) |
 | Linux x86_64 (Flatpak) | [NewsAggregator-1.1.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-1.1.0-x86_64.flatpak) |
 | Linux ARM64 | Coming soon |
 
@@ -99,8 +99,8 @@ Pick categories like tools, groceries, or electronics, or name specific items li
 
 | Platform | File |
 |---|---|
-| Windows x64 | [SavingsFinder-Setup-1.0.0-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-Setup-1.0.0-x64.exe) |
-| Windows ARM64 | [SavingsFinder-Setup-1.0.0-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-Setup-1.0.0-arm64.exe) |
+| Windows x64 | [SavingsFinder-Setup-1.0.0-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.0.0/SavingsFinder-Setup-1.0.0-x64.exe) (version 1.0.0; the 1.1.0 Windows installer is not built yet) |
+| Windows ARM64 | [SavingsFinder-Setup-1.0.0-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.0.0/SavingsFinder-Setup-1.0.0-arm64.exe) (version 1.0.0; the 1.1.0 Windows installer is not built yet) |
 | Linux x86_64 (Flatpak) | [SavingsFinder-1.1.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-1.1.0-x86_64.flatpak) |
 | Linux ARM64 | Coming soon |
 
