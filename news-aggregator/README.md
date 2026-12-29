@@ -1,4 +1,4 @@
-# News Aggregator 1.0.1
+# News Aggregator 1.1.0
 
 Your news, your topics, sorted and summarized by a small AI that runs on your computer. Free and open source (GPL-3.0-or-later), by Veteran Prepper.
 

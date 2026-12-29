@@ -1,5 +1,5 @@
 """Savings Finder: a free standalone bot by Veteran Prepper (veteranprepper.org). GPL-3.0-or-later."""
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 APP_ID = 'io.github.venuspcs.SavingsFinder'
 APP_NAME = 'Savings Finder'
 DONATE_URL = 'https://github.com/sponsors/venuspcs'

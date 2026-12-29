@@ -1,4 +1,4 @@
-# Savings Finder 1.0.0
+# Savings Finder 1.1.0
 
 Finds deals, coupons, and sales on the categories and items you pick, summarized by a small AI that runs on your computer. Free and open source (GPL-3.0-or-later), by Veteran Prepper.
 

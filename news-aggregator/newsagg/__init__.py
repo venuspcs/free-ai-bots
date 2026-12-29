@@ -1,5 +1,5 @@
 """News Aggregator: a free standalone bot by Veteran Prepper (veteranprepper.org). GPL-3.0-or-later."""
-VERSION = '1.0.1'
+VERSION = '1.1.0'
 APP_ID = 'io.github.venuspcs.NewsAggregator'
 APP_NAME = 'News Aggregator'
 DONATE_URL = 'https://github.com/sponsors/venuspcs'

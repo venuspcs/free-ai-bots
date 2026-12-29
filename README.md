@@ -37,9 +37,9 @@ Pick the topics you care about, like prepping and homesteading, veterans and VA,
 
 | Platform | File |
 |---|---|
-| Windows x64 | [NewsAggregator-Setup-1.0.1-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.0.1/NewsAggregator-Setup-1.0.1-x64.exe) |
-| Windows ARM64 | [NewsAggregator-Setup-1.0.1-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.0.1/NewsAggregator-Setup-1.0.1-arm64.exe) |
-| Linux x86_64 (Flatpak) | [NewsAggregator-1.0.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.0.1/NewsAggregator-1.0.0-x86_64.flatpak) |
+| Windows x64 | [NewsAggregator-Setup-1.0.1-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-Setup-1.0.1-x64.exe) |
+| Windows ARM64 | [NewsAggregator-Setup-1.0.1-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-Setup-1.0.1-arm64.exe) |
+| Linux x86_64 (Flatpak) | [NewsAggregator-1.1.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/news-aggregator-v1.1.0/NewsAggregator-1.1.0-x86_64.flatpak) |
 | Linux ARM64 | Coming soon |
 
 All files are also on the [Releases page](https://github.com/venuspcs/free-ai-bots/releases).
@@ -51,7 +51,7 @@ All files are also on the [Releases page](https://github.com/venuspcs/free-ai-bo
 
 **Linux:** Install Flatpak if you don't have it, then run:
 
-    flatpak install --user ./NewsAggregator-1.0.0-x86_64.flatpak
+    flatpak install --user ./NewsAggregator-1.1.0-x86_64.flatpak
 
 Then start **News Aggregator** from the Start menu or your app menu. On first launch it checks your computer and downloads the AI model automatically (about 0.6 to 2.5 GB). Your news works while it downloads. Your news page is at http://127.0.0.1:8781/ - bookmark it.
 
@@ -99,9 +99,9 @@ Pick categories like tools, groceries, or electronics, or name specific items li
 
 | Platform | File |
 |---|---|
-| Windows x64 | [SavingsFinder-Setup-1.0.0-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.0.0/SavingsFinder-Setup-1.0.0-x64.exe) |
-| Windows ARM64 | [SavingsFinder-Setup-1.0.0-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.0.0/SavingsFinder-Setup-1.0.0-arm64.exe) |
-| Linux x86_64 (Flatpak) | [SavingsFinder-1.0.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.0.0/SavingsFinder-1.0.0-x86_64.flatpak) |
+| Windows x64 | [SavingsFinder-Setup-1.0.0-x64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-Setup-1.0.0-x64.exe) |
+| Windows ARM64 | [SavingsFinder-Setup-1.0.0-arm64.exe](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-Setup-1.0.0-arm64.exe) |
+| Linux x86_64 (Flatpak) | [SavingsFinder-1.1.0-x86_64.flatpak](https://github.com/venuspcs/free-ai-bots/releases/download/savings-finder-v1.1.0/SavingsFinder-1.1.0-x86_64.flatpak) |
 | Linux ARM64 | Coming soon |
 
 All files are also on the [Releases page](https://github.com/venuspcs/free-ai-bots/releases).
@@ -113,7 +113,7 @@ All files are also on the [Releases page](https://github.com/venuspcs/free-ai-bo
 
 **Linux:** Install Flatpak if you don't have it, then run:
 
-    flatpak install --user ./SavingsFinder-1.0.0-x86_64.flatpak
+    flatpak install --user ./SavingsFinder-1.1.0-x86_64.flatpak
 
 Then start **Savings Finder** from the Start menu or your app menu. On first launch it checks your computer and downloads the AI model automatically (about 0.6 to 2.5 GB). Your deals work while it downloads. Your deals page is at http://127.0.0.1:8782/ - bookmark it.
 
@@ -156,3 +156,9 @@ These bots are free and open source, built by one disabled Navy veteran with no 
 
 ## License
 The bots are free software under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE). The bundled llama.cpp AI engine is under the MIT license; see [LICENSE-llama.cpp](LICENSE-llama.cpp).
+
+## Screenshots (Design Playbook v1.1.0)
+
+| News Aggregator (Light) | News Aggregator (Dark) | Savings Finder (Dark) |
+| --- | --- | --- |
+| ![News Aggregator Light](docs/screenshots/design-playbook-gate/newsagg-light-1280.png) | ![News Aggregator Dark](docs/screenshots/design-playbook-gate/newsagg-dark-1280.png) | ![Savings Finder Dark](docs/screenshots/design-playbook-gate/savfind-dark-1280.png) |
