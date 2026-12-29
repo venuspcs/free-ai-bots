@@ -3,27 +3,79 @@ import os, sys, time
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices, QIcon, QPixmap, QAction, QGuiApplication
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMainWindow,
-                             QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSpinBox, QSystemTrayIcon, QMenu, QTabWidget,
+                             QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QScrollArea, QSpinBox, QSystemTrayIcon, QMenu, QTabWidget,
                              QVBoxLayout, QWidget)
 from . import APP_ID, APP_NAME, VERSION, DONATE_URL, SOURCE_URL, BUG_URL, SITE_URL, settings as S, models, autostart, polite, feeds
 from .paths import asset, data_dir
 
 COLORS = {
-    'normal': dict(bg='#06090b', panel='#0b1115', panel2='#0f171c', line='#134039', text='#d3efe9', dim='#7ea39b', accent='#00ffcc', accent_dk='#00a98a', warn='#ffb000', sel_fg='#00130f'),
-    'high': dict(bg='#000000', panel='#000000', panel2='#0a0a0a', line='#ffffff', text='#ffffff', dim='#e0e0e0', accent='#00ffff', accent_dk='#00cccc', warn='#ffd400', sel_fg='#000000'),
+    'dark': dict(
+        mode='dark', bg='#0d1117', panel='#161b22', panel2='#1f2630', line='#30363d', line_strong='#48535f',
+        text='#e6edf3', dim='#9fb1be', accent='#2dd4bf', accent_dk='#14b8a6', on_primary='#04221d',
+        warn='#f2c14e', bad='#ff7b72', sel_fg='#04221d', focus='#58a6ff',
+        donate_bg='#f2b01e', donate_fg='#111827', donate_border='#d9970c',
+    ),
+    'light': dict(
+        mode='light', bg='#f6f8fa', panel='#ffffff', panel2='#eaf0f4', line='#cbd5e1', line_strong='#94a3b8',
+        text='#111827', dim='#475569', accent='#006e58', accent_dk='#005645', on_primary='#ffffff',
+        warn='#8a5200', bad='#b3261e', sel_fg='#ffffff', focus='#0b5fff',
+        donate_bg='#f2b01e', donate_fg='#111827', donate_border='#b87b00',
+    ),
+    'high': dict(
+        mode='high', bg='#000000', panel='#000000', panel2='#121212', line='#ffffff', line_strong='#ffffff',
+        text='#ffffff', dim='#e6e6e6', accent='#00ffff', accent_dk='#00d4d4', on_primary='#000000',
+        warn='#ffd400', bad='#ff6b6b', sel_fg='#000000', focus='#ffd400',
+        donate_bg='#ffd400', donate_fg='#000000', donate_border='#ffffff',
+    ),
 }
+COLORS['normal'] = COLORS['dark']
 
 
-def qss(c):
-    return f'''QWidget {{ background: {c['bg']}; color: {c['text']}; font-size: 11pt; }}
-QTabWidget::pane {{ border: 1px solid {c['line']}; }} QTabBar::tab {{ background: {c['panel']}; padding: 7px 14px; border: 1px solid {c['line']}; }}
-QTabBar::tab:selected {{ background: {c['panel2']}; color: {c['accent']}; border-bottom: 2px solid {c['accent']}; }}
-QPushButton {{ background: {c['panel2']}; border: 1px solid {c['accent_dk']}; border-radius: 6px; padding: 6px 12px; }}
-QPushButton:hover {{ border-color: {c['accent']}; color: {c['accent']}; }}
-QLineEdit, QPlainTextEdit, QSpinBox, QComboBox, QListWidget {{ background: {c['panel']}; border: 1px solid {c['line']}; border-radius: 5px; padding: 4px; }}
-QListWidget::item:selected {{ background: {c['accent']}; color: {c['sel_fg']}; }} QProgressBar {{ border: 1px solid {c['line']}; border-radius: 5px; text-align: center; }}
-QProgressBar::chunk {{ background: {c['accent_dk']}; }} QStatusBar {{ background: {c['panel']}; border-top: 1px solid {c['line']}; }}'''
+def font_scale():
+    try:
+        return max(0.8, min(2.5, float(os.environ.get('FREEBOTS_FONT_SCALE', '1.0'))))
+    except (ValueError, TypeError):
+        return 1.0
 
+
+def resolve_colors(pref):
+    return COLORS.get(pref if pref in COLORS else 'dark', COLORS['dark'])
+
+
+def qss(c, scale=None):
+    sc = font_scale() if scale is None else scale
+    fs_cap = max(11, round(12 * sc))
+    fs_body = max(13, round(14 * sc))
+    fs_sub = max(15, round(16 * sc))
+    fs_hero = max(20, round(24 * sc))
+    pad_v = max(6, round(8 * sc))
+    pad_h = max(10, round(14 * sc))
+    return f'''
+QWidget {{ background: {c['bg']}; color: {c['text']}; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: {fs_body}px; }}
+#topBar {{ background: {c['panel']}; border-bottom: 1px solid {c['line']}; }}
+#appTitle {{ background: transparent; color: {c['text']}; font-size: {fs_sub}px; font-weight: 700; }}
+#appVersion {{ background: transparent; color: {c['dim']}; font-size: {fs_cap}px; }}
+QTabWidget::pane {{ border: 1px solid {c['line']}; background: {c['bg']}; }}
+QTabBar::tab {{ background: {c['panel']}; color: {c['dim']}; padding: {pad_v}px {pad_h}px; border: 1px solid {c['line']}; border-top-left-radius: 6px; border-top-right-radius: 6px; }}
+QTabBar::tab:selected {{ background: {c['panel2']}; color: {c['accent']}; font-weight: 600; border-bottom: 3px solid {c['accent']}; }}
+QTabBar::tab:focus {{ border: 2px solid {c['focus']}; }}
+QPushButton {{ min-width: 0px; background: {c['panel2']}; color: {c['text']}; border: 1px solid {c['line_strong']}; border-radius: 6px; padding: {pad_v}px {pad_h}px; font-weight: 500; }}
+QPushButton:hover {{ border-color: {c['accent']}; color: {c['accent']}; background: {c['panel']}; }}
+QPushButton:focus {{ border: 2px solid {c['focus']}; }}
+QPushButton#themeToggle {{ font-weight: 600; }}
+QPushButton#donateBtn {{ background: {c['donate_bg']}; color: {c['donate_fg']}; border: 2px solid {c['donate_border']}; border-radius: 8px; padding: {pad_v + 2}px {pad_h + 4}px; font-size: {fs_sub}px; font-weight: 700; }}
+QPushButton#donateStatusBtn {{ background: {c['donate_bg']}; color: {c['donate_fg']}; border: 1px solid {c['donate_border']}; border-radius: 6px; padding: 4px 12px; font-weight: 700; }}
+QLabel#donateCard {{ background: {c['panel']}; color: {c['text']}; border: 2px solid {c['donate_border']}; border-radius: 10px; padding: 16px; }}
+QLabel#aboutTitle {{ font-size: {fs_hero}px; font-weight: 700; }}
+QLabel#aboutVersion {{ color: {c['dim']}; }}
+QLineEdit, QPlainTextEdit, QSpinBox, QComboBox, QListWidget {{ background: {c['panel']}; color: {c['text']}; border: 1px solid {c['line_strong']}; border-radius: 6px; padding: 6px 10px; }}
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus, QListWidget:focus {{ border: 2px solid {c['focus']}; }}
+QListWidget::item:selected {{ background: {c['accent']}; color: {c['sel_fg']}; }}
+QProgressBar {{ border: 1px solid {c['line_strong']}; border-radius: 6px; text-align: center; }}
+QProgressBar::chunk {{ background: {c['accent']}; }}
+QStatusBar {{ background: {c['panel']}; color: {c['dim']}; border-top: 1px solid {c['line']}; }}
+QScrollArea {{ border: none; }}
+'''
 
 def open_url(u):
     QDesktopServices.openUrl(QUrl(u))
@@ -43,10 +95,28 @@ class Window(QMainWindow):
         self.move(scr.center() - self.rect().center())
         icon = asset('icon.png')
         if icon: self.setWindowIcon(QIcon(icon))
-        self.tabs = QTabWidget(); self.setCentralWidget(self.tabs)
+        self.setMinimumSize(300, 420)
+        self.c = resolve_colors(self.s.get('theme', 'dark'))
+        root_w = QWidget(); root_l = QVBoxLayout(root_w); root_l.setContentsMargins(0, 0, 0, 0); root_l.setSpacing(0)
+        top_bar = QWidget(); top_bar.setObjectName('topBar')
+        tb_l = QHBoxLayout(top_bar); tb_l.setContentsMargins(16, 8, 16, 8); tb_l.setSpacing(8)
+        if icon:
+            sm = QLabel(); sm.setPixmap(QPixmap(icon).scaled(24, 24, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            sm.setStyleSheet('background: transparent;'); tb_l.addWidget(sm)
+        tl = QLabel(APP_NAME); tl.setObjectName('appTitle'); tb_l.addWidget(tl)
+        vl = QLabel('v' + VERSION); vl.setObjectName('appVersion'); tb_l.addWidget(vl)
+        tb_l.addStretch(1)
+        self.theme_btn = QPushButton('Dark Mode' if self.c['mode'] == 'light' else 'Light Mode')
+        self.theme_btn.setObjectName('themeToggle')
+        self.theme_btn.clicked.connect(self.toggle_theme)
+        tb_l.addWidget(self.theme_btn)
+        root_l.addWidget(top_bar)
+        self.tabs = QTabWidget(); self.tabs.setUsesScrollButtons(True); self.tabs.tabBar().setElideMode(Qt.TextElideMode.ElideNone)
+        root_l.addWidget(self.tabs, 1)
+        self.setCentralWidget(root_w)
         self.build_about(); self.build_news(); self.build_topics(); self.build_sources(); self.build_schedule(); self.build_settings()
         self.tabs.setCurrentIndex(0)   # opens to About (donations), like AIME
-        don = QPushButton('\u2764 Donate'); don.setStyleSheet('QPushButton { font-weight: bold; background: #ffb000; color: #111; border-radius: 6px; padding: 2px 10px; }')
+        don = QPushButton('\u2764 Donate'); don.setObjectName('donateStatusBtn')
         don.clicked.connect(lambda: self.tabs.setCurrentIndex(0)); self.statusBar().addPermanentWidget(don)   # always visible, bottom right
         self.sb = QLabel(''); self.statusBar().addWidget(self.sb)
         self.tray = None
@@ -62,6 +132,23 @@ class Window(QMainWindow):
         QTimer.singleShot(0, lambda: self.tabs.setCurrentIndex(0))     # always land on About, even if focus moved a tab
         QTimer.singleShot(800, self.first_launch)
 
+    def toggle_theme(self):
+        nxt = 'dark' if self.c.get('mode') == 'light' else 'light'
+        self.s['theme'] = nxt
+        if hasattr(self, 'theme'):
+            self.theme.blockSignals(True); self.theme.setCurrentText(nxt); self.theme.blockSignals(False)
+        S.save(self.s)
+        self.apply_theme()
+
+    def apply_theme(self):
+        self.c = resolve_colors(self.s.get('theme', 'dark'))
+        if hasattr(self, 'theme_btn'):
+            lbl = 'Dark Mode' if self.c['mode'] == 'light' else 'Light Mode'
+            self.theme_btn.setText(lbl); self.theme_btn.setToolTip('Switch to ' + lbl)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(qss(self.c))
+
     # ---------- About ----------
     def build_about(self):
         w = QWidget(); v = QVBoxLayout(w)
@@ -69,25 +156,16 @@ class Window(QMainWindow):
         if icon:
             logo = QLabel(); logo.setPixmap(QPixmap(icon).scaled(128, 128, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             logo.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(logo)
-        t = QLabel(f'<div style="font-size:20pt"><b>{APP_NAME}</b></div>'); t.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(t)
-        ver = QLabel(f'Version {VERSION}'); ver.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(ver)
-        don = QLabel('<div style="font-size:18pt"><b>\u2764 Keep Savings Finder free: please donate \u2764</b></div>'
-                     '<p>Savings Finder is free and open source, built by one disabled Navy veteran with no company behind it. '
+        v.setContentsMargins(16, 16, 16, 16); v.setSpacing(12)
+        t = QLabel(APP_NAME); t.setObjectName('aboutTitle'); t.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(t)
+        ver = QLabel(f'Version {VERSION}'); ver.setObjectName('aboutVersion'); ver.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(ver)
+        don = QLabel('<h3>\u2764 Help me keep this free \u2014 Sponsor Now</h3>'
+                     f'<p>{APP_NAME} is free and open source, built by one disabled Navy veteran with no company behind it. '
                      'Every model test, bug fix and new feature costs real money in AI tools and test hardware. '
                      'If it saves you time, please chip in. Even $3 keeps the next version coming.</p>')
-        don.setWordWrap(True); don.setTextFormat(Qt.TextFormat.RichText); don.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        don.setStyleSheet('QLabel { border: 3px solid #ffb000; border-radius: 10px; padding: 12px; }'); v.addWidget(don)
-        give = QPushButton('\u2764  Donate on GitHub Sponsors'); give.setMinimumHeight(48)
-        give.setStyleSheet('QPushButton { font-size: 14pt; font-weight: bold; background: #ffb000; color: #111; border-radius: 8px; padding: 8px; }')
+        don.setObjectName('donateCard'); don.setWordWrap(True); don.setTextFormat(Qt.TextFormat.RichText); don.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(don)
+        give = QPushButton('\u2764  Help me keep this free - Sponsor Now'); give.setObjectName('donateBtn'); give.setMinimumHeight(42); give.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         give.clicked.connect(lambda: open_url(DONATE_URL)); v.addWidget(give)
-        self._flash = 0
-        def flash():   # flashes for the first 20 seconds of every launch, like AIME
-            self._flash += 1
-            col = '#ff3b3b' if self._flash % 2 else '#ffb000'
-            don.setStyleSheet('QLabel { border: 4px solid %s; border-radius: 10px; padding: 12px; }' % col)
-            if self._flash >= 28:
-                self._ft.stop(); don.setStyleSheet('QLabel { border: 4px solid #ffb000; border-radius: 10px; padding: 12px; }')
-        self._ft = QTimer(w); self._ft.timeout.connect(flash); self._ft.start(700)
         intro = QLabel('Pick the things you want to save on: categories like tools, groceries or electronics, or specific items. '
                        'The app looks through free public deal feeds, coupons and sales, and a small AI that runs on this computer sums each one up. '
                        'No accounts, no subscriptions, no paid services, no tracking. Bookmark your deals page and it keeps itself up to date.')
@@ -97,7 +175,7 @@ class Window(QMainWindow):
             b = QPushButton(text); b.clicked.connect(lambda _=False, u=u: open_url(u)); v.addWidget(b)
         self.about_hw = QLabel('Checking this computer...'); self.about_hw.setWordWrap(True); self.about_hw.setAlignment(Qt.AlignmentFlag.AlignCenter); v.addWidget(self.about_hw)
         v.addStretch(1)
-        sc = QScrollArea(); sc.setWidgetResizable(True); sc.setWidget(w); self.tabs.addTab(sc, 'About')
+        sc = QScrollArea(); sc.setWidgetResizable(True); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); sc.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff); sc.setWidget(w); self.tabs.addTab(sc, 'About')
 
     # ---------- News ----------
     def build_news(self):
@@ -262,7 +340,7 @@ class Window(QMainWindow):
         self.port = QSpinBox(); self.port.setRange(1024, 65000); self.port.setValue(self.s.get('port', 8782))
         self.login = QCheckBox('Start Savings Finder when I log in (in the tray)'); self.login.setChecked(self.s.get('start_at_login', False))
         self.tray_cb = QCheckBox('Closing the window keeps it running in the tray'); self.tray_cb.setChecked(self.s.get('close_to_tray', True))
-        self.theme = QComboBox(); self.theme.addItems(['normal', 'high']); self.theme.setCurrentText(self.s.get('theme', 'normal'))
+        self.theme = QComboBox(); self.theme.addItems(['light', 'dark', 'high']); cur = self.s.get('theme', 'dark'); self.theme.setCurrentText('dark' if cur == 'normal' else cur)
         f.addRow('AI model', self.tier); f.addRow('', self.m_state); f.addRow('', self.prog); f.addRow('', row); f.addRow('', self.useai)
         f.addRow('Deals page port', self.port); f.addRow('', self.login); f.addRow('', self.tray_cb); f.addRow('Theme (high = high contrast)', self.theme)
         b = QPushButton('Save settings'); b.clicked.connect(self.save_settings); f.addRow('', b)
@@ -278,7 +356,7 @@ class Window(QMainWindow):
         except Exception as ex:
             QMessageBox.warning(self, APP_NAME, f'Could not change start at login: {ex}')
         S.save(self.s); self.e.reload_settings(); self.s = self.e.settings
-        QApplication.instance().setStyleSheet(qss(COLORS[self.s['theme']]))
+        self.apply_theme()
         msg = 'Settings saved.' + (' The new port is used after you restart the app.' if old_port != self.s['port'] else '')
         self.statusBar().showMessage(msg, 6000)
 
@@ -352,7 +430,7 @@ class Window(QMainWindow):
 def run(engine, minimized=False):
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName(APP_NAME); app.setDesktopFileName(APP_ID); app.setQuitOnLastWindowClosed(False)
-    app.setStyleSheet(qss(COLORS[engine.settings.get('theme', 'normal')]))
+    app.setStyleSheet(qss(resolve_colors(engine.settings.get('theme', 'dark'))))
     w = Window(engine, minimized)
     if not w.tray:
         app.setQuitOnLastWindowClosed(True)
